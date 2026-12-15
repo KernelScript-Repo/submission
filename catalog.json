@@ -1,1 +1,18 @@
-{"schemaVersion":1,"entries":[]}
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "io.github.kernelscript_repo.clock",
+      "name": "入门 · 读取两次时间",
+      "author": "KernelScript-Repo",
+      "authorId": 369345789,
+      "source": "submission",
+      "version": 1,
+      "summary": "读取设备时间，等待一秒后再读一次。可用来体验导入和编辑。",
+      "verification": "github",
+      "packageName": "",
+      "revision": "bf09b5463a9de8a1639509da673a618f91e2bd64",
+      "updatedAt": "2026-12-15T09:15:20Z"
+    }
+  ]
+}
