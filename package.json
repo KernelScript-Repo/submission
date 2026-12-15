@@ -1,0 +1,10 @@
+{
+  "name": "kernelscript-submission",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "review": "node bot/review.mjs"
+  },
+  "dependencies": {"tldts": "7.6.8"}
+}
