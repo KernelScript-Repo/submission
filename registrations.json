@@ -1,4 +1,15 @@
 {
   "schemaVersion": 1,
-  "entries": []
+  "entries": [
+    {
+      "id": "io.github.martinkayjr.clock_demo",
+      "author": "MartinKayJr",
+      "authorId": 37266273,
+      "summary": "入门示例，手动运行后读取一次设备时间，可用来熟悉脚本导入和运行记录。",
+      "issue": 1,
+      "verification": "github",
+      "repoId": 1500270321,
+      "ready": false
+    }
+  ]
 }
