@@ -1,26 +1,43 @@
-name: 收录脚本
+name: 申请组织仓库
 on:
   issues:
     types: [opened, edited, reopened]
+  workflow_dispatch:
+    inputs:
+      issue:
+        type: number
+        description: 重新处理开放的申请编号
+        required: true
 permissions:
   contents: write
   issues: write
 jobs:
   review:
-    if: startsWith(github.event.issue.title, '[submission]')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.issue.title, '[submission]'))
     concurrency:
-      group: review-${{ github.event.issue.number }}
-      cancel-in-progress: true
+      group: review-${{ github.event.issue.number || inputs.issue }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Obtain short-lived organization access
+        if: vars.REGISTRY_APP_ID != ''
+        id: app
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
+        with:
+          app-id: ${{ vars.REGISTRY_APP_ID }}
+          private-key: ${{ secrets.REGISTRY_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: read
+          permission-administration: write
       - run: npm run review
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}

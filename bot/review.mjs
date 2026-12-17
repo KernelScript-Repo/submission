@@ -1,71 +1,71 @@
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
-import {ReviewError, mergeCatalog, packageInfo, submission, verifyIdentity} from './policy.mjs';
+import {ReviewError, submission, verifyIdentity} from './policy.mjs';
+import {github} from './github.mjs';
 
-export function github(repository, token, request = fetch) {
-  const base = 'https://api.github.com/repos/';
-  async function api(path, method = 'GET', body, external = false) {
-    const response = await request(base + (external ? '' : repository) + path, {
-      redirect: 'error', method, signal: AbortSignal.timeout(20000),
-      headers: {'User-Agent': 'KernelScript-Registry', Accept: 'application/vnd.github+json',
-        ...(!external && {Authorization: 'Bearer ' + token}), ...(body && {'Content-Type': 'application/json'})},
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (external && response.status === 404) throw new ReviewError('没有找到公开仓库或默认分支下的 script.json，请确认仓库名和文件位置。');
-    if (response.status === 409) throw new Error('conflict');
-    if (!response.ok) throw Error('GitHub HTTP ' + response.status);
-    return response.json();
+export async function update(client, name, message, change) {
+  for (let attempt = 0; ; attempt++) {
+    const {sha, data} = await client.read(name);
+    const next = change(data);
+    if (next === data) return;
+    try {await client.write(name, next, sha, message); return;}
+    catch (error) {if (attempt >= 4 || error.status !== 409) throw error;}
   }
-  return {
-    async readSource(item) {
-      const repo = item.author + '/' + item.source;
-      const info = await api(repo, 'GET', undefined, true);
-      if (info.private || info.owner.id !== item.authorId || info.full_name.toLowerCase() !== repo.toLowerCase()) {
-        throw new ReviewError('脚本必须位于提交人自己的公开仓库。');
-      }
-      const {sha} = await api(repo + '/commits/HEAD', 'GET', undefined, true);
-      if (!/^[0-9a-f]{40}$/.test(sha)) throw Error('Invalid commit');
-      const file = await api(repo + '/contents/script.json?ref=' + sha, 'GET', undefined, true);
-      if (file.type !== 'file' || file.encoding !== 'base64' || file.size > 196608) throw new ReviewError('请上传不超过 192 KiB 的 script.json 文件。');
-      return {revision: sha, ...packageInfo(Buffer.from(file.content, 'base64').toString('utf8'))};
-    },
-    async readCatalog() {
-      const file = await api('/contents/catalog.json');
-      return {sha: file.sha, data: JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'))};
-    },
-    async writeCatalog(data, sha, id) {
-      const content = Buffer.from(JSON.stringify(data, null, 2) + '\n').toString('base64');
-      if (content.length > 1300000) throw Error('Catalog needs pagination');
-      await api('/contents/catalog.json', 'PUT', {message: 'Publish ' + id, content, sha});
-    },
-    comment: (number, body) => api('/issues/' + number + '/comments', 'POST', {body}),
-    close: number => api('/issues/' + number, 'PATCH', {state: 'closed'}),
-  };
 }
 
 export async function review(issue, client, lookup) {
-  if (issue.state !== 'open' || !/^\[submission\]/i.test(issue.title)) return;
+  if (issue.state !== 'open' || issue.pull_request || !/^\[submission\]/i.test(issue.title)) return;
+  const number = issue.number;
   try {
     const item = submission(issue);
     const verification = await verifyIdentity(item, lookup);
-    const source = await client.readSource(item);
-    const entry = {...item, ...source, verification, updatedAt: new Date().toISOString()};
-    for (let attempt = 0; ; attempt++) {
-      const {sha, data} = await client.readCatalog();
-      const next = mergeCatalog(data, entry);
-      if (next === data) break;
-      try {await client.writeCatalog(next, sha, entry.id); break;}
-      catch (error) {if (attempt >= 3 || error.message !== 'conflict') throw error;}
+    const {data} = await client.read('registrations.json');
+    const {data: catalog} = await client.read('catalog.json');
+    const existing = data.entries.find(entry => entry.id === item.id || entry.issue === number);
+    if (existing && (existing.authorId !== item.authorId || existing.id !== item.id || existing.issue !== number)) {
+      throw new ReviewError('该脚本 ID 或申请已登记，请查看原申请 #' + existing.issue + '。每个脚本只需申请一次。');
     }
-    await client.comment(issue.number, '已验证作者身份并收录 ' + entry.id + '，版本 ' + entry.version + '。请在客户端刷新仓库。');
-    await client.close(issue.number);
+    if (!existing && catalog.entries.some(entry => entry.id === item.id)) throw new ReviewError('此 ID 已在索引中，请联系维护者。');
+    const link = 'https://github.com/' + client.org + '/' + item.id;
+    let record = existing;
+    if (!record) {
+      const repoId = await client.create(item);
+      record = {...item, verification, repoId, ready: false};
+      // Store the numeric repository identity before granting access. A failed invite can be retried.
+      await update(client, 'registrations.json', 'Register ' + item.id, registry => {
+        if (registry.entries.some(e => e.id === item.id || e.issue === number)) throw new ReviewError('申请已登记，请刷新查看。');
+        return {...registry, entries: [...registry.entries, record]};
+      });
+    }
+    if (!record.ready) {
+      await client.invite({...record, author: item.author});
+      await update(client, 'registrations.json', 'Enable ' + item.id, registry => {
+        const current = registry.entries.find(e => e.id === item.id);
+        if (current?.repoId !== record.repoId || current.authorId !== item.authorId) throw Error('Registration changed');
+        return {...registry, entries: registry.entries.map(e => e === current ? {...current, author: item.author, ready: true} : e)};
+      });
+    }
+    await client.comment(number, '已为 @' + item.author + ' 分配组织仓库 [' + item.id + '](' + link + ')。\n\n' +
+      '1. [接受维护邀请](' + link + '/invitations)。已有维护权限可直接打开仓库。\n' +
+      '2. 检查并移除私人信息，把导出的 `script.json` 上传到默认分支根目录。可在 `README.md` 添加说明。\n' +
+      '3. 机器人会定期检查并自动收录。以后替换文件即可更新版本，无需重开申请。');
+    await client.close(number);
   } catch (error) {
-    if (!(error instanceof ReviewError)) throw error;
-    await client.comment(issue.number, error.message);
+    if (error instanceof ReviewError) {await client.comment(number, error.message); return;}
+    await client.comment(number, 'GitHub 暂时未完成建仓或授权。申请已保留，请维护者检查工作流并重试。');
+    throw error;
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'));
-  await review(event.issue, github(process.env.GITHUB_REPOSITORY, process.env.GITHUB_TOKEN));
+  const client = github(process.env.GITHUB_REPOSITORY, process.env.GITHUB_TOKEN, process.env.APP_TOKEN);
+  const number = Number(event.issue?.number ?? event.inputs?.issue);
+  if (!Number.isSafeInteger(number) || number < 1) throw Error('Invalid issue number');
+  const issue = await client.issue(number);
+  if (!process.env.APP_TOKEN) {
+    if (issue.state === 'open' && !issue.pull_request) await client.comment(number, '组织授权尚未完成，申请已保留，配置完成后可编辑本 Issue 重试。');
+    throw Error('Registry app not installed');
+  }
+  await review(issue, client);
 }

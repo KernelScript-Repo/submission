@@ -5,45 +5,40 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>提交脚本 · KernelScript 仓库</title>
   <link rel="stylesheet" href="./site.css">
-  <script defer src="./submit.js"></script>
+  <script defer src="./submit.js?v=2"></script>
 </head>
 <body>
 <header><div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 5 7 7-7 7M12 19h8"/></svg></div>KernelScript <span>仓库</span><a id="repo">GitHub ↗</a></header>
 <main>
   <section>
-    <h1>提交脚本</h1>
-    <p>用 GitHub 账号发布新脚本或更新版本。提交前可以在 GitHub 预览并修改 Issue。</p>
+    <h1>申请脚本仓库</h1>
+    <p>用你将来维护脚本的 GitHub 账号提交申请。验证通过后，机器人会在 KernelScript-Repo 组织下创建公开仓库并邀请你维护。</p>
     <form id="submission">
       <label for="kind">申请类型</label>
       <select id="kind">
-        <option value="submission">提交或更新脚本</option>
+        <option value="submission">申请新脚本仓库</option>
         <option value="transfer">转移所有权</option>
         <option value="appeal">归属申诉</option>
         <option value="issue">反馈问题</option>
         <option value="suggestion">功能建议</option>
       </select>
       <label for="id" id="subject">脚本 ID</label>
-      <input id="id" placeholder="io.github.yourname.morning" required maxlength="150" autocapitalize="none" spellcheck="false">
-      <fieldset id="publish">
-        <label for="source">你的公开仓库名</label>
-        <input id="source" required maxlength="100" pattern="[a-zA-Z0-9_\-][a-zA-Z0-9_.\-]{0,99}" placeholder="morning-script" autocapitalize="none" spellcheck="false">
-        <small>只填仓库名。默认分支根目录需要包含 script.json。</small>
-        <label for="version">版本号</label>
-        <input id="version" value="1" required type="number" min="1" max="999999999" step="1">
-        <small>每次更新都要提高版本号。</small>
-      </fieldset>
+      <input id="id" placeholder="io.github.yourname.morning" required maxlength="100" autocapitalize="none" spellcheck="false" aria-describedby="publish">
+      <small id="publish" aria-live="polite">没有域名就用 io.github.用户名.脚本名</small>
       <label for="summary" id="description">脚本简介</label>
       <textarea id="summary" required rows="3" maxlength="180" placeholder="请说明用途、运行条件和需要的权限"></textarea>
       <p role="alert" id="error"></p>
-      <button>在 GitHub 创建 Issue <span>↗</span></button>
+      <button>在 GitHub 确认并提交 Issue <span>↗</span></button>
+      <p><a id="applications">查看我的申请 ↗</a></p>
     </form>
   </section>
   <aside>
     <h2>如何发布</h2>
     <ol>
-      <li>在 KernelScript 的「仓库 → 投稿」中导出一个脚本。检查输入内容和配置，移除私人信息。</li>
-      <li>在自己的 GitHub 账号下<a href="https://github.com/new">新建公开仓库</a>，上传 <code>script.json</code>。</li>
-      <li>填写表单并在 GitHub 确认。机器人会在 Issue 下回复收录结果。</li>
+      <li>填写脚本 ID 和简介，在 GitHub 提交 Issue。每个脚本只需申请一次。</li>
+      <li>查看机器人回复，接受邀请，打开分配给你的组织仓库。</li>
+      <li>从 KernelScript 导出单个脚本，移除隐私信息。把 <code>script.json</code> 上传到默认分支根目录，可在 README.md 添加说明和截图。</li>
+      <li>系统定期检查，文件通过校验后自动收录。更新时直接替换文件，版本号自动递增。</li>
     </ol>
     <hr>
     <h2>验证脚本 ID</h2>

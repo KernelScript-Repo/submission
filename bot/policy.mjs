@@ -8,14 +8,13 @@ export class ReviewError extends Error {}
 
 export function submission(issue) {
   const id = /^\[submission\] ([^\s]+)$/i.exec(issue.title.trim())?.[1];
-  if (!id || !scriptId.test(id) || id.length > 150) throw new ReviewError('脚本 ID 应使用小写反向域名，至少三段。');
+  if (!id || !scriptId.test(id) || id.length > 100 || id.endsWith('.git')) throw new ReviewError('脚本 ID 应使用小写反向域名，至少三段且不超过 100 个字符，不能以 .git 结尾。');
   if (issue.user.type !== 'User' || !githubLogin.test(issue.user.login) || !Number.isSafeInteger(issue.user.id) || issue.user.id < 1) {
     throw new ReviewError('请使用个人 GitHub 账号提交。');
   }
-  const fields = /^Source: ([a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,99})\nVersion: ([1-9]\d{0,8})\nSummary: ([^\r\n]{1,180})$/.exec(
-    (issue.body ?? '').trim().replaceAll('\r\n', '\n'));
-  if (!fields || !fields[3].trim()) throw new ReviewError('请用提交页生成完整内容，版本为递增的正整数。');
-  return {id, author: issue.user.login, authorId: issue.user.id, source: fields[1], version: Number(fields[2]), summary: fields[3].trim()};
+  const summary = /^Summary: ([^\r\n]{1,180})$/.exec((issue.body ?? '').trim())?.[1].trim();
+  if (!summary || /[\x00-\x1f\x7f]/.test(summary)) throw new ReviewError('请用投稿页填写一行脚本简介，最多 180 个字符。');
+  return {id, author: issue.user.login, authorId: issue.user.id, summary, issue: issue.number};
 }
 
 export function rootDomain(id) {

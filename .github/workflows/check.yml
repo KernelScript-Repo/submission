@@ -18,3 +18,11 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - name: Check public DNS resolution on the runner
+        run: |
+          node --input-type=module <<'JS'
+          import {resolveTxt} from 'node:dns/promises';
+          const records = await resolveTxt('example.com');
+          if (!records.length) throw Error('Expected a public TXT response');
+          console.log('Public DNS TXT lookup OK');
+          JS

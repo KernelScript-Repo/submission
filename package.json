@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "review": "node bot/review.mjs"
+    "review": "node bot/review.mjs",
+    "sync": "node bot/sync.mjs"
   },
   "dependencies": {"tldts": "7.6.8"}
 }
