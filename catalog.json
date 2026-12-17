@@ -2,6 +2,22 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "id": "io.github.martinkayjr.clock_demo",
+      "author": "KernelScript-Repo",
+      "maintainer": "MartinKayJr",
+      "authorId": 37266273,
+      "source": "io.github.martinkayjr.clock_demo",
+      "repoId": 1500270321,
+      "verification": "github",
+      "summary": "入门示例，手动运行后读取一次设备时间，可用来熟悉脚本导入和运行记录。",
+      "version": 1,
+      "revision": "e8673ba409403cc60b7d0423d01d9d1045edb12b",
+      "blob": "bb0cbb6208e40b90dce5adafece011078f4ae72b",
+      "name": "入门 · 读取当前时间",
+      "packageName": "",
+      "updatedAt": "2026-12-17T06:47:24.800Z"
+    },
+    {
       "id": "io.github.kernelscript_repo.clock",
       "name": "入门 · 读取两次时间",
       "author": "KernelScript-Repo",
